@@ -9,6 +9,8 @@ Windows programs.
 > **This app runs on Linux only.** "Windows" in the name refers to the programs it launches: Windows
 > `.exe` files, which Steam runs on Linux through Proton. It does not run on Windows or macOS.
 
+Made for the [Late Saves](https://www.youtube.com/@latesaves) YouTube channel.
+
 ![Windows EXE Launcher window](docs/screenshot.png)
 
 ## Requirements
@@ -34,7 +36,7 @@ Only the Fedora command has been tested. Package names can differ on other distr
 ## Install
 
 ```sh
-git clone https://github.com/polettoweb/windows-exe-launcher.git
+git clone https://github.com/latesaves/windows-exe-launcher.git
 cd windows-exe-launcher
 ./install.sh
 ```
