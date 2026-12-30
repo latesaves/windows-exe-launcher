@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pick a Steam game, pick a trainer .exe, and both start together."""
+"""Pick a Steam game, pick a Windows .exe, and both start together."""
 import os
 import subprocess
 import sys
@@ -22,10 +22,10 @@ SHUTDOWN_TIMEOUT = 60
 class Window(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Trainer Launcher")
+        self.setWindowTitle("Windows EXE Launcher")
         self.resize(680, 300)
         self.options = ""   # launch options currently saved for the game
-        self.trainer = ""   # trainer currently selected
+        self.program = ""   # program currently selected
 
         self.game = QComboBox()
         for name, appid in steam.games():
@@ -33,7 +33,7 @@ class Window(QWidget):
         self.game.setCurrentIndex(-1)
         self.game.setPlaceholderText("Choose a game…")
 
-        self.path = QLineEdit(readOnly=True, placeholderText="No trainer")
+        self.path = QLineEdit(readOnly=True, placeholderText="No program")
         self.browse = QPushButton("Choose…")
         row = QHBoxLayout()
         row.addWidget(self.path)
@@ -44,10 +44,10 @@ class Window(QWidget):
 
         form = QFormLayout()
         form.addRow("Game:", self.game)
-        form.addRow("Trainer:", row)
+        form.addRow("Program:", row)
         form.addRow("Launch options:", self.preview)
 
-        self.remove = QPushButton("Remove trainer")
+        self.remove = QPushButton("Remove program")
         self.copy = QPushButton("Copy")
         self.apply = QPushButton("Apply", default=True)
         buttons = QHBoxLayout()
@@ -64,7 +64,7 @@ class Window(QWidget):
         self.game.currentIndexChanged.connect(self.load_game)
         self.browse.clicked.connect(self.choose)
         self.copy.clicked.connect(self.copy_options)
-        self.apply.clicked.connect(lambda: self.save(self.trainer))
+        self.apply.clicked.connect(lambda: self.save(self.program))
         self.remove.clicked.connect(lambda: self.save(""))
         self.refresh()
 
@@ -75,9 +75,9 @@ class Window(QWidget):
         except (steam.SteamError, OSError) as e:
             self.options = ""
             self.status.setText(str(e))
-        self.trainer = steam.get_trainer(self.options)
-        if self.trainer and not os.path.isfile(self.trainer):
-            self.status.setText("The saved trainer file no longer exists. Choose another one.")
+        self.program = steam.get_program(self.options)
+        if self.program and not os.path.isfile(self.program):
+            self.status.setText("The saved program file no longer exists. Choose another one.")
         self.refresh()
 
     @staticmethod
@@ -91,31 +91,31 @@ class Window(QWidget):
 
     def refresh(self):
         has_game = self.game.currentIndex() >= 0
-        self.path.setText(self.trainer)
-        self.path.setToolTip(self.trainer)
+        self.path.setText(self.program)
+        self.path.setToolTip(self.program)
         self.preview.setPlainText(
-            steam.set_trainer(self.options, self.trainer) if self.trainer else self.options)
+            steam.set_program(self.options, self.program) if self.program else self.options)
         self.browse.setEnabled(has_game)
-        self.copy.setEnabled(has_game and bool(self.trainer))
-        self.apply.setEnabled(has_game and bool(self.trainer))
-        self.remove.setEnabled(bool(steam.get_trainer(self.options)))
+        self.copy.setEnabled(has_game and bool(self.program))
+        self.apply.setEnabled(has_game and bool(self.program))
+        self.remove.setEnabled(bool(steam.get_program(self.options)))
 
     def choose(self):
-        start = os.path.dirname(self.trainer)
+        start = os.path.dirname(self.program)
         if not os.path.isdir(start):
             start = str(Path.home() / "Downloads")
         path, _ = QFileDialog.getOpenFileName(
-            self, "Choose a trainer", start, "Windows programs (*.exe *.EXE)")
+            self, "Choose a program", start, "Windows programs (*.exe *.EXE)")
         if path:
             self.select(path)
 
     def select(self, path):
         try:
-            steam.set_trainer(self.options, path)
+            steam.set_program(self.options, path)
         except steam.SteamError as e:
             self.status.setText(str(e))
             return
-        self.trainer = path
+        self.program = path
         self.status.setText("Not saved yet. Press Apply.")
         self.refresh()
 
@@ -123,11 +123,11 @@ class Window(QWidget):
         QApplication.clipboard().setText(self.preview.toPlainText())
         self.status.setText("Copied. Paste into the game's Properties → Launch Options in Steam.")
 
-    def save(self, trainer):
+    def save(self, program):
         if not steam.steam_running():
-            self.write(trainer)
+            self.write(program)
             return
-        if self.write_live(trainer):
+        if self.write_live(program):
             return
         if steam.game_running():
             self.status.setText("A game is running. Close it first, or use Copy.")
@@ -145,53 +145,53 @@ class Window(QWidget):
             return
         self.setEnabled(False)
         self.status.setText("Waiting for Steam to close…")
-        self.wait_for_exit(trainer, time.monotonic() + SHUTDOWN_TIMEOUT)
+        self.wait_for_exit(program, time.monotonic() + SHUTDOWN_TIMEOUT)
 
-    def wait_for_exit(self, trainer, deadline):
+    def wait_for_exit(self, program, deadline):
         if steam.steam_running():
             if time.monotonic() < deadline:
-                QTimer.singleShot(500, lambda: self.wait_for_exit(trainer, deadline))
+                QTimer.singleShot(500, lambda: self.wait_for_exit(program, deadline))
                 return
             self.setEnabled(True)
             self.status.setText("Steam did not close. Nothing was changed.")
             return
         self.setEnabled(True)
-        self.write(trainer)
+        self.write(program)
         try:
             self.run_steam()
         except OSError as e:
             self.status.setText(f"{self.status.text()} Could not start Steam again: {e}")
 
-    def write_live(self, trainer):
+    def write_live(self, program):
         """Save through the running Steam. False if that isn't possible."""
         appid = self.game.currentData()
         try:
-            live.set_options(appid, steam.set_trainer(live.get_options(appid), trainer))
+            live.set_options(appid, steam.set_program(live.get_options(appid), program))
         except live.Unavailable:
             return False
         except steam.SteamError as e:
             self.status.setText(f"Not saved: {e}")
             return True
-        self.saved(trainer)
+        self.saved(program)
         return True
 
-    def write(self, trainer):
+    def write(self, program):
         appid = self.game.currentData()
         try:
             # Re-read: Steam may have saved newer options when it closed.
-            options = steam.set_trainer(steam.get_options(appid), trainer)
+            options = steam.set_program(steam.get_options(appid), program)
             steam.save_options(appid, options)
         except (steam.SteamError, OSError) as e:
             self.status.setText(f"Not saved: {e}")
             return
-        self.saved(trainer)
+        self.saved(program)
 
-    def saved(self, trainer):
+    def saved(self, program):
         self.load_game()
         name = self.game.currentText()
         self.status.setText(
-            f"Saved. The trainer will start with {name}." if trainer
-            else f"Trainer removed from {name}.")
+            f"Saved. The program will start with {name}." if program
+            else f"Program removed from {name}.")
 
     @staticmethod
     def run_steam(*args):
@@ -202,13 +202,13 @@ class Window(QWidget):
 
 def main():
     app = QApplication(sys.argv)
-    app.setApplicationName("Trainer Launcher")
-    app.setDesktopFileName("trainer-launcher")
+    app.setApplicationName("Windows EXE Launcher")
+    app.setDesktopFileName("windows-exe-launcher")
     app.setWindowIcon(QIcon.fromTheme("applications-games"))
     try:
         window = Window()
     except (steam.SteamError, OSError) as e:
-        QMessageBox.critical(None, "Trainer Launcher", str(e))
+        QMessageBox.critical(None, "Windows EXE Launcher", str(e))
         return 1
     window.show()
     return app.exec()

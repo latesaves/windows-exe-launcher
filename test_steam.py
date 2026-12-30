@@ -17,32 +17,32 @@ EXE = "/home/user/Downloads/Hades II Early Access Plus 14 Trainer Updated 2024.1
 
 class Options(unittest.TestCase):
     def test_known_working_string(self):
-        self.assertEqual(steam.set_trainer("", EXE), HADES)
-        self.assertEqual(steam.get_trainer(HADES), EXE)
-        self.assertEqual(steam.set_trainer(HADES, EXE), HADES)
-        self.assertEqual(steam.set_trainer(HADES, ""), "")
+        self.assertEqual(steam.set_program("", EXE), HADES)
+        self.assertEqual(steam.get_program(HADES), EXE)
+        self.assertEqual(steam.set_program(HADES, EXE), HADES)
+        self.assertEqual(steam.set_program(HADES, ""), "")
 
     def test_keeps_other_options(self):
         for old in ("gamescope -W 3840 -f -- %command%", "PROTON_ENABLE_HDR=1 %command% -dx11"):
-            new = steam.set_trainer(old, EXE)
+            new = steam.set_program(old, EXE)
             self.assertTrue(new.endswith(old))
-            self.assertEqual(steam.set_trainer(new, ""), old)
-        self.assertTrue(steam.set_trainer("-dx11", EXE).endswith("%command% -dx11"))
+            self.assertEqual(steam.set_program(new, ""), old)
+        self.assertTrue(steam.set_program("-dx11", EXE).endswith("%command% -dx11"))
 
     def test_keeps_other_folders(self):
-        new = steam.set_trainer('PRESSURE_VESSEL_FILESYSTEMS_RW="/mnt/a" %command%', EXE)
+        new = steam.set_program('PRESSURE_VESSEL_FILESYSTEMS_RW="/mnt/a" %command%', EXE)
         self.assertIn('"/mnt/a:/home/user/Downloads"', new)
-        self.assertIn('RW="/mnt/a:/x"', steam.set_trainer(new, "/x/t.exe"))
+        self.assertIn('RW="/mnt/a:/x"', steam.set_program(new, "/x/t.exe"))
 
     def test_shell_and_proton_see_the_real_path(self):
         for path in (EXE, "/tmp/a b/Assassin's Creed (v1) & co.exe", '/tmp/x"y/$HOME `id` \\ !.exe'):
-            options = steam.set_trainer("", path)
+            options = steam.set_program("", path)
             code = "import os;print(os.environ['PROTON_REMOTE_DEBUG_CMD']);print(os.environ['PRESSURE_VESSEL_FILESYSTEMS_RW'])"
             command = options.replace("%command%", f"python3 -c {shlex.quote(code)}")
             out = subprocess.check_output(["/bin/sh", "-c", command], text=True).splitlines()
             self.assertEqual(shlex.split(out[0]), [path])
             self.assertEqual(out[1], os.path.dirname(path))
-            self.assertEqual(steam.get_trainer(options), path)
+            self.assertEqual(steam.get_program(options), path)
 
 
 class Vdf(unittest.TestCase):

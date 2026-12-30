@@ -1,4 +1,4 @@
-"""Steam side: find games, read/write launch options, build the trainer string."""
+"""Steam side: find games, read/write launch options, build the program string."""
 import os
 import re
 import shlex
@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path.home() / ".local/share/Steam"
-TRAINER_VAR = "PROTON_REMOTE_DEBUG_CMD"
+PROGRAM_VAR = "PROTON_REMOTE_DEBUG_CMD"
 FS_VAR = "PRESSURE_VESSEL_FILESYSTEMS_RW"
 APPS = ("userlocalconfigstore", "software", "valve", "steam", "apps")
 NOT_GAMES = re.compile(r"^(Proton\b|Steam Linux Runtime|Steamworks Common)")
@@ -34,38 +34,38 @@ def _get_var(options, name):
         return ""
 
 
-def get_trainer(options):
-    """Path of the trainer in a launch option string, or ''."""
+def get_program(options):
+    """Path of the program in a launch option string, or ''."""
     try:
-        parts = shlex.split(_get_var(options, TRAINER_VAR))
+        parts = shlex.split(_get_var(options, PROGRAM_VAR))
     except ValueError:
         return ""
     return parts[0] if parts else ""
 
 
-def set_trainer(options, trainer):
-    """Return options with the trainer set (or removed if ''), keeping everything else."""
-    old = get_trainer(options)
+def set_program(options, program):
+    """Return options with the program set (or removed if ''), keeping everything else."""
+    old = get_program(options)
     folders = [f for f in _get_var(options, FS_VAR).split(":") if f]
     if old:
         folders = [f for f in folders if f != os.path.dirname(old)]
-    rest = _var_re(TRAINER_VAR).sub("", options)
+    rest = _var_re(PROGRAM_VAR).sub("", options)
     rest = _var_re(FS_VAR).sub("", rest).strip()
 
-    if trainer:
-        folder = os.path.dirname(trainer)
+    if program:
+        folder = os.path.dirname(program)
         if ":" in folder:
-            raise SteamError("The trainer's folder can't have ':' in its name.")
+            raise SteamError("The program's folder can't have ':' in its name.")
         if folder not in folders:
             folders.append(folder)
 
     prefix = []
-    if trainer:
+    if program:
         # Unquoted twice: by the shell Steam uses, then by Proton's shlex.split.
-        if re.search(r"""['"\\$`]""", trainer):
-            prefix.append(f"{TRAINER_VAR}={shlex.quote(shlex.quote(trainer))}")
+        if re.search(r"""['"\\$`]""", program):
+            prefix.append(f"{PROGRAM_VAR}={shlex.quote(shlex.quote(program))}")
         else:
-            prefix.append(f"{TRAINER_VAR}=\"'{trainer}'\"")
+            prefix.append(f"{PROGRAM_VAR}=\"'{program}'\"")
     if folders:
         value = ":".join(folders)
         quoted = shlex.quote(value) if re.search(r'["\\$`]', value) else f'"{value}"'
@@ -195,7 +195,7 @@ def save_options(appid, options):
     text = replace_options(read(path), appid, options)
     if options_in(text, appid) != options:
         raise SteamError("Could not update Steam's config safely; nothing was changed.")
-    shutil.copy2(path, path.with_name("localconfig.vdf.trainer-launcher.bak"))
+    shutil.copy2(path, path.with_name("localconfig.vdf.windows-exe-launcher.bak"))
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".localconfig-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
